@@ -1,0 +1,61 @@
+@page "/products"
+@using FrontEnd.Data
+@using FrontEnd.Services
+@inject ECommerceService ECommerceService
+
+<PageTitle>Products - E-Commerce Store</PageTitle>
+
+<div class="container mt-4">
+    <h1>Products</h1>
+    
+    @if (products == null)
+    {
+        <p><em>Loading...</em></p>
+    }
+    else if (products.Count == 0)
+    {
+        <p>No products available.</p>
+    }
+    else
+    {
+        <div class="row">
+            @foreach (var product in products)
+            {
+                <div class="col-md-4 mb-4">
+                    <div class="card h-100">
+                        <img src="@product.ImageUrl" class="card-img-top" alt="@product.Name" style="height: 200px; object-fit: cover;" />
+                        <div class="card-body">
+                            <h5 class="card-title">@product.Name</h5>
+                            <p class="card-text">@product.Description</p>
+                            <p class="card-text"><strong>Price:</strong> $@product.Price.ToString("F2")</p>
+                            <p class="card-text">
+                                <strong>Stock:</strong> 
+                                <span class="badge @(product.Stock > 0 ? "bg-success" : "bg-danger")">
+                                    @(product.Stock > 0 ? product.Stock + " available" : "Out of stock")
+                                </span>
+                            </p>
+                            <button class="btn btn-primary" @onclick="() => AddToCart(product)" disabled="@(product.Stock <= 0)">
+                                Add to Cart
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private List<Product>? products;
+
+    protected override async Task OnInitializedAsync()
+    {
+        products = await ECommerceService.GetProductsAsync();
+    }
+
+    private void AddToCart(Product product)
+    {
+        // TODO: Implement cart functionality
+        Console.WriteLine($"Added {product.Name} to cart");
+    }
+}

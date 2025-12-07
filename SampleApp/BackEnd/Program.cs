@@ -1,10 +1,15 @@
 using Microsoft.AspNetCore.OpenApi;
 using Scalar.AspNetCore;
+using Microsoft.EntityFrameworkCore;
+using BackEnd.Data;
+using BackEnd.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlite("Data Source=ecommerce.db"));
+
 builder.Services.AddOpenApi(options =>
 {
     // current workaround for port forwarding in codespaces
@@ -16,7 +21,24 @@ builder.Services.AddOpenApi(options =>
     });
 });
 
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowAll", policy =>
+    {
+        policy.AllowAnyOrigin()
+              .AllowAnyMethod()
+              .AllowAnyHeader();
+    });
+});
+
 var app = builder.Build();
+
+// Apply migrations and create database
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.EnsureCreated();
+}
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
@@ -26,29 +48,43 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseCors("AllowAll");
 
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+// Products API
+app.MapGet("/api/products", async (AppDbContext db) =>
+    await db.Products.ToListAsync())
+.WithName("GetProducts");
 
-app.MapGet("/weatherforecast", () =>
+app.MapGet("/api/products/{id}", async (int id, AppDbContext db) =>
+    await db.Products.FindAsync(id) is Product product
+        ? Results.Ok(product)
+        : Results.NotFound())
+.WithName("GetProductById");
+// Orders API
+app.MapGet("/api/orders", async (AppDbContext db) =>
+    await db.Orders.Include(o => o.Items).ThenInclude(oi => oi.Product).ToListAsync())
+.WithName("GetOrders");
+app.MapGet("/api/orders/{id}", async (int id, AppDbContext db) =>
+    await db.Orders.Include(o => o.Items).ThenInclude(oi => oi.Product)
+        .FirstOrDefaultAsync(o => o.Id == id) is Order order
+        ? Results.Ok(order)
+        : Results.NotFound())
+.WithName("GetOrderById");
+app.MapPost("/api/orders", async (Order order, AppDbContext db) =>
 {
-    var forecast = Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
+    db.Orders.Add(order);
+    await db.SaveChangesAsync();
+    return Results.Created($"/api/orders/{order.Id}", order);
 })
-.WithName("GetWeatherForecast");
-
-app.Run();
-
-internal record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
+.WithName("CreateOrder");
+app.MapPut("/api/products/{id}/stock", async (int id, int quantity, AppDbContext db) =>
 {
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
+    var product = await db.Products.FindAsync(id);
+    if (product is null)
+        return Results.NotFound();
+
+    product.Stock = quantity;
+    await db.SaveChangesAsync();
+    return Results.Ok(product);
+})
+.WithName("UpdateProductStock");

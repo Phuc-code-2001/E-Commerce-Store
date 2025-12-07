@@ -1,0 +1,115 @@
+@page "/cart"
+@using FrontEnd.Data
+
+<PageTitle>Shopping Cart - E-Commerce Store</PageTitle>
+
+<div class="container mt-4">
+    <h1>Shopping Cart</h1>
+    
+    @if (cartItems == null || cartItems.Count == 0)
+    {
+        <div class="alert alert-info">
+            Your cart is empty. <a href="/products">Continue shopping</a>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Product</th>
+                        <th>Price</th>
+                        <th>Quantity</th>
+                        <th>Total</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in cartItems)
+                    {
+                        <tr>
+                            <td>@item.Product?.Name</td>
+                            <td>$@item.Price.ToString("F2")</td>
+                            <td>
+                                <input type="number" min="1" value="@item.Quantity" 
+                                       @onchange="@((ChangeEventArgs e) => UpdateQuantity(item, int.Parse(e.Value?.ToString() ?? "1")))" 
+                                       class="form-control" style="width: 80px;" />
+                            </td>
+                            <td>$@(item.Price * item.Quantity).ToString("F2")</td>
+                            <td>
+                                <button class="btn btn-danger btn-sm" @onclick="() => RemoveFromCart(item)">
+                                    Remove
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="row mt-4">
+            <div class="col-md-8">
+                <a href="/products" class="btn btn-secondary">Continue Shopping</a>
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">Order Summary</h5>
+                        <p class="card-text">
+                            <strong>Subtotal:</strong> $@GetSubtotal().ToString("F2")
+                        </p>
+                        <p class="card-text">
+                            <strong>Tax (10%):</strong> $@GetTax().ToString("F2")
+                        </p>
+                        <h6 class="card-title mt-3">
+                            <strong>Total:</strong> $@GetTotal().ToString("F2")
+                        </h6>
+                        <button class="btn btn-primary w-100 mt-3" @onclick="Checkout">
+                            Proceed to Checkout
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private List<CartItem>? cartItems = [];
+
+    protected override Task OnInitializedAsync()
+    {
+        // TODO: Load cart from session/local storage
+        return Task.CompletedTask;
+    }
+
+    private void UpdateQuantity(CartItem item, int quantity)
+    {
+        item.Quantity = quantity;
+    }
+
+    private void RemoveFromCart(CartItem item)
+    {
+        if (cartItems != null)
+        {
+            cartItems.Remove(item);
+        }
+    }
+
+    private decimal GetSubtotal() => cartItems?.Sum(x => x.Price * x.Quantity) ?? 0;
+    private decimal GetTax() => GetSubtotal() * 0.1m;
+    private decimal GetTotal() => GetSubtotal() + GetTax();
+
+    private void Checkout()
+    {
+        // TODO: Implement checkout
+    }
+
+    private class CartItem
+    {
+        public Product? Product { get; set; }
+        public int Quantity { get; set; }
+        public decimal Price { get; set; }
+    }
+}

@@ -1,17 +1,18 @@
 using FrontEnd.Data;
+using FrontEnd.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorPages();
 builder.Services.AddServerSideBlazor();
 
-builder.Services.AddHttpClient<WeatherForecastClient>(c =>
+builder.Services.AddHttpClient<ECommerceService>(c =>
 {
-    var url = builder.Configuration["WEATHER_URL"] 
-        ?? throw new InvalidOperationException("WEATHER_URL is not set");
-
-    c.BaseAddress = new(url);
+    c.BaseAddress = new("http://localhost:8080");
 });
+
+// Register legacy WeatherForecast client used by FetchData page
+// Weather forecast feature removed — no registration needed
 
 var app = builder.Build();
 
